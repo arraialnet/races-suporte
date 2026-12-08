@@ -2515,6 +2515,18 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
     ThrottledInterval::new(i)
 }
 
+#[cfg(target_os = "windows")]
+pub fn load_custom_client() {
+    // RACES build: trusted compile-time defaults, independent of the filename.
+    // Keep the upstream signature verification for externally supplied configs intact.
+    *config::APP_NAME.write().unwrap() = "RacesSuporte".to_owned();
+    let mut settings = config::OVERWRITE_SETTINGS.write().unwrap();
+    settings.insert("custom-rendezvous-server".to_owned(), "windows.sw2.com.br".to_owned());
+    settings.insert("relay-server".to_owned(), "windows.sw2.com.br".to_owned());
+    settings.insert("key".to_owned(), "IvJGLiuOXsvOmllK7cqsob2wbYt0TKkXgMiiB67cSKA=".to_owned());
+}
+
+#[cfg(not(target_os = "windows"))]
 pub fn load_custom_client() {
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
