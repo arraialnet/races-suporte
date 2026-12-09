@@ -83,3 +83,5 @@ pub mod races_api;
 
 #[cfg(windows)]
 pub mod races_relay;
+
+pub mod races_attendance;
