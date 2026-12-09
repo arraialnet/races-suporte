@@ -7,8 +7,25 @@ use serde::Deserialize;
 use hbb_common::sodiumoxide::crypto::{box_, secretbox, sign::ed25519};
 use std::time::Duration;
 
+/// A successfully verified, encrypted channel with an API-authorized role.
+/// Private fields prevent construction by an unverified network caller.
+pub struct AuthorizedChannel {
+    stream: Stream,
+    customer: bool,
+}
+impl AuthorizedChannel {
+    pub(crate) fn into_customer_stream(self) -> ResultType<Stream> {
+        if !self.customer || !self.stream.is_secured() { bail!("Customer channel required"); }
+        Ok(self.stream)
+    }
+    pub(crate) fn into_technician_stream(self) -> ResultType<Stream> {
+        if self.customer || !self.stream.is_secured() { bail!("Technician channel required"); }
+        Ok(self.stream)
+    }
+}
+
 pub async fn connect(api: &Api, endpoint: &Endpoint, session: &str,
-    token: Option<&str>, host: &str, port: u16, issuer_key: &[u8;32]) -> ResultType<Stream> {
+    token: Option<&str>, host: &str, port: u16, issuer_key: &[u8;32]) -> ResultType<AuthorizedChannel> {
     // Only a configured DNS hostname, not a URL or arbitrary peer-supplied address.
     if host.is_empty() || host.len()>253 || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b==b'.' || b==b'-') {
         bail!("Invalid relay hostname");
@@ -54,7 +71,8 @@ pub async fn connect(api: &Api, endpoint: &Endpoint, session: &str,
     peer_exchange(&mut conn,endpoint,&identity).await?;
     conn.set_max_packet_length(usize::MAX);
     // Only the server switches to raw forwarding; client retains RustDesk framing.
-    Ok(conn)
+    if !conn.is_secured() { bail!("End-to-end encryption required"); }
+    Ok(AuthorizedChannel { stream: conn, customer: expected_role == "customer" })
 }
 
 
