@@ -260,6 +260,36 @@ pub async fn create_tcp_connection(
     Ok(())
 }
 
+/// RACES V2 customer-side entry point. Only a role-bound, authenticated channel
+/// can reach this path. Keep the existing unauthorized admission and local
+/// LoginRequest/permission workflow; do not mark the connection authorized here.
+#[cfg(windows)]
+pub async fn accept_races_customer_channel(
+    server: ServerPtr,
+    channel: crate::races_relay::AuthorizedChannel,
+) -> ResultType<()> {
+    let mut stream = channel.into_customer_stream()?;
+    // A relay connection has no trustworthy remote IP supplied by the peer.
+    // Use a fixed synthetic address for the existing admission accounting.
+    let addr = SocketAddr::from(([127, 0, 0, 1], 0));
+    let id = server.write().unwrap().get_new_id();
+    let Some(unauthorized) = admit_unauthorized(id, addr.ip()) else {
+        bail!("Too many pending RACES connections");
+    };
+    stream.set_max_packet_length(MAX_UNAUTHORIZED_MESSAGE);
+    // The RACES transport has already negotiated and confirmed the stream key.
+    // Running the legacy identity handshake here would negotiate it a second time.
+    Connection::start(
+        addr,
+        stream,
+        id,
+        Arc::downgrade(&server),
+        ConnectionMeta::default(),
+        unauthorized,
+    ).await;
+    Ok(())
+}
+
 /// Our signed identity goes out and, when `secure`, the controller's reply keys `stream`.
 /// Separate so it can be raced against the connection's eviction.
 async fn identity_handshake(stream: &mut Stream, secure: bool) -> ResultType<()> {
