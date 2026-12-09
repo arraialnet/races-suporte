@@ -13,30 +13,71 @@ button.secondary { background: #e8eef8; color: #19304e; }
 #consent, #active { display: none; }
 </style>
 <script type="text/tiscript">
+var busy = false;
 function show(id) {
-  for(var name in ["entry","consent","active"]) $(#body).$(section[id={name}]).style#display = name == id ? "block" : "none";
+  $(#entry).style#display = id == "entry" ? "block" : "none";
+  $(#consent).style#display = id == "consent" ? "block" : "none";
+  $(#active).style#display = id == "active" ? "block" : "none";
 }
-function errorMessage() { $(#message).text = "Não foi possível continuar. Verifique o código ou tente novamente."; }
+function setBusy(value) {
+  busy = value;
+  $(#claim).state.disabled = value;
+  $(#allow).state.disabled = value;
+  $(#deny).state.disabled = value;
+  $(#end).state.disabled = value;
+}
+function failed(message) {
+  setBusy(false);
+  $(#message).text = message;
+}
 event click $(#claim) {
+  if(busy) return;
   var code = $(#code).value;
-  if(code.length != 6 || !/^[0-9]{6}$/.test(code)) { $(#message).text = "Informe os seis dígitos."; return; }
-  var result = view.races_claim(code);
-  if(!result) { errorMessage(); return; }
-  $(#technician).text = result;
-  $(#code).value = "";
-  $(#message).text = "";
-  show("consent");
+  if(code.length != 6 || !/^[0-9]{6}$/.test(code)) { failed("Informe os seis dígitos."); return; }
+  if(!view.races_claim(code)) { failed("Serviço indisponível."); return; }
+  setBusy(true);
+  $(#message).text = "Verificando código...";
 }
 event click $(#allow) {
-  if(!view.races_consent()) { errorMessage(); return; }
-  $(#message).text = "Autorização registrada.";
-  show("active");
+  if(busy) return;
+  if(!view.races_consent()) { failed("Serviço indisponível."); return; }
+  setBusy(true);
+  $(#message).text = "Registrando autorização...";
 }
-event click $(#deny), $(#end) {
-  if(!view.races_end()) { $(#message).text = "Não foi possível confirmar o encerramento."; return; }
-  show("entry");
-  $(#message).text = "Atendimento encerrado.";
+function endAttendance() {
+  if(busy) return;
+  if(!view.races_end()) { failed("Serviço indisponível."); return; }
+  setBusy(true);
+  $(#message).text = "Encerrando atendimento...";
 }
+event click $(#deny) { endAttendance(); }
+event click $(#end) { endAttendance(); }
+function poll() {
+  var result = view.races_poll();
+  if(!result || result.length == 0) return true;
+  if(result.indexOf("claimed:") == 0) {
+    $(#technician).text = result.substr(8);
+    $(#code).value = "";
+    $(#message).text = "";
+    show("consent");
+    setBusy(false);
+  } else if(result == "authorized") {
+    show("active");
+    setBusy(false);
+    $(#message).text = "Autorização registrada. A conexão remota ainda não foi estabelecida.";
+  } else if(result == "ended") {
+    $(#technician).text = "";
+    show("entry");
+    setBusy(false);
+    $(#message).text = "Atendimento encerrado.";
+  } else if(result.indexOf("error:") == 0) {
+    failed(result.substr(6));
+  } else {
+    failed("Resposta não reconhecida.");
+  }
+  return true;
+}
+self.ready = function() { self.timer(200, poll); };
 </script>
 </head>
 <body id="body">
