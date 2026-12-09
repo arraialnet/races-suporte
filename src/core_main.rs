@@ -161,6 +161,13 @@ pub fn core_main() -> Option<CoreMainAction> {
         flutter_args.retain(|arg| arg != "--install");
     }
     if args.len() > 0 {
+        if config::is_disable_installation()
+            && ["--install-service", "--after-install", "--install-idd",
+                "--install-remote-printer", "--silent-install", "--update"]
+                .contains(&args[0].as_str())
+        {
+            return None;
+        }
         if args[0] == "--version" {
             println!("{}", crate::VERSION);
             return None;
