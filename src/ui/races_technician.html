@@ -45,9 +45,11 @@ function poll() {
  if(e=="logged_in") {show("dashboard");setBusy(false);$(#message).text="Autenticado.";}
  else if(e.indexOf("issued:")==0) {$(#code).text=e.substr(7);show("attendance");setBusy(false);$(#message).text="Informe este código ao cliente.";}
  else if(e.indexOf("remaining:")==0) {$(#remaining).text=e.substr(10)+" segundos restantes";}
- else if(e=="claimed") {$(#code).text="";$(#message).text="Aguardando autorização do cliente.";}
- else if(e=="authorized") {$(#code).text="";$(#message).text="Cliente autorizou. Preparando conexão segura.";}
+ else if(e=="code_expired") {$(#code).text="";$(#remaining).text="";$(#message).text="Prazo do código encerrado. Verificando situação.";}
+ else if(e=="claimed") {$(#code).text="";$(#remaining).text="";$(#message).text="Aguardando autorização do cliente.";}
+ else if(e=="authorized") {$(#code).text="";$(#remaining).text="";$(#message).text="Cliente autorizou. Conexão remota ainda indisponível nesta versão de desenvolvimento.";}
  else if(e=="cancelled" || e=="ended" || e=="expired" || e=="revoked") {$(#code).text="";show("dashboard");setBusy(false);$(#message).text="Atendimento encerrado.";}
+ else if(e=="logout_unconfirmed") {show("login");setBusy(false);$(#message).text="Login local encerrado; servidor não confirmou.";} 
  else if(e=="logged_out") {show("login");setBusy(false);$(#message).text="Sessão encerrada.";}
  else if(e.indexOf("error:")==0) {setBusy(false);$(#message).text=e.substr(6);}
  return true;
