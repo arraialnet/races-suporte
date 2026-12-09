@@ -1,0 +1,51 @@
+name: RACES V2 Windows validation
+on:
+  push:
+    branches: [races-v2]
+    paths:
+      - '.github/workflows/races-v2-check.yml'
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: races-v2-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    if: github.ref == 'refs/heads/races-v2'
+    runs-on: windows-2022
+    env:
+      VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
+      VCPKG_BINARY_SOURCES: clear
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
+        with:
+          version: '15.0.6'
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: '1.75'
+          targets: x86_64-pc-windows-msvc
+      - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+        with:
+          vcpkgDirectory: C:\vcpkg
+          vcpkgGitCommitId: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+          doNotCache: true
+      - name: Install native dependencies
+        shell: bash
+        run: |
+          "$VCPKG_ROOT/vcpkg" install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"
+      - name: Check Sciter V2 source
+        run: cargo check --features inline,vram,hwcodec --bins --lib
+      - name: Targeted V2 Rust tests
+        run: cargo test --release --features inline,vram,hwcodec --lib races_
+      - name: Check lockfile changes
+        if: always()
+        shell: bash
+        run: git diff -- Cargo.lock
