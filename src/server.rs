@@ -677,6 +677,10 @@ pub async fn start_server(is_server: bool, no_server: bool) {
     });
 
     if is_server {
+        if crate::get_app_name() == "RacesSuporte" {
+            // A fresh hosting process always starts with a new temporary password.
+            hbb_common::password_security::update_temporary_password();
+        }
         #[cfg(windows)]
         if !crate::is_server() {
             if let Err(err) = start_gui_ipc().await {
