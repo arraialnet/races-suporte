@@ -1,0 +1,64 @@
+<html>
+<head>
+<title>RACES Suporte 2.0</title>
+<style>
+body { font: 15px system; background: #ffffff; color: #19304e; margin: 28px; }
+header { color: #214fc6; font-size: 25px; font-weight: bold; }
+small { color: #52657c; }
+h2 { font-size: 20px; margin-top: 30px; }
+input { width: *; height: 52px; font-size: 28px; text-align: center; border: 1px solid #aabbd0; border-radius: 6px; }
+button { width: *; height: 42px; margin-top: 12px; background: #214fc6; color: white; border: none; border-radius: 6px; font-size: 15px; }
+button.secondary { background: #e8eef8; color: #19304e; }
+#message { margin-top: 18px; color: #52657c; }
+#consent, #active { display: none; }
+</style>
+<script type="text/tiscript">
+function show(id) {
+  for(var name in ["entry","consent","active"]) $(#body).$(section[id={name}]).style#display = name == id ? "block" : "none";
+}
+function errorMessage() { $(#message).text = "Não foi possível continuar. Verifique o código ou tente novamente."; }
+event click $(#claim) {
+  var code = $(#code).value;
+  if(code.length != 6 || !/^[0-9]{6}$/.test(code)) { $(#message).text = "Informe os seis dígitos."; return; }
+  var result = view.races_claim(code);
+  if(!result) { errorMessage(); return; }
+  $(#technician).text = result;
+  $(#code).value = "";
+  $(#message).text = "";
+  show("consent");
+}
+event click $(#allow) {
+  if(!view.races_consent()) { errorMessage(); return; }
+  $(#message).text = "Autorização registrada.";
+  show("active");
+}
+event click $(#deny), $(#end) {
+  if(!view.races_end()) { $(#message).text = "Não foi possível confirmar o encerramento."; return; }
+  show("entry");
+  $(#message).text = "Atendimento encerrado.";
+}
+</script>
+</head>
+<body id="body">
+<header>RACES Suporte</header>
+<small>Atendimento remoto seguro</small>
+<section id="entry">
+<h2>Receber atendimento</h2>
+<p>Informe o código fornecido pelo técnico.</p>
+<input id="code" type="text" maxlength="6" />
+<button id="claim">Continuar</button>
+</section>
+<section id="consent">
+<h2>Autorizar atendimento</h2>
+<p>O técnico <strong id="technician"></strong> solicita acesso remoto. Autorize somente se você o reconhecer e estiver esperando este atendimento.</p>
+<button id="allow">Autorizar atendimento</button>
+<button id="deny" class="secondary">Não autorizar</button>
+</section>
+<section id="active">
+<h2>Atendimento autorizado</h2>
+<p>A autorização não significa que a conexão remota já foi estabelecida.</p>
+<button id="end" class="secondary">Encerrar atendimento</button>
+</section>
+<p id="message"></p>
+</body>
+</html>
