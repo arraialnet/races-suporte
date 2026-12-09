@@ -155,3 +155,41 @@ mod tests {
         }
     }
 }
+
+
+// Single-use, process-local handoff to the existing technician motor.
+// Never serialize a channel, token or private key to command-line arguments.
+struct PendingTechnician {
+    id: String,
+    channel: AuthorizedChannel,
+    deadline: std::time::Instant,
+}
+static PENDING_TECHNICIAN: std::sync::Mutex<Option<PendingTechnician>> =
+    std::sync::Mutex::new(None);
+
+pub(crate) fn stage_technician(channel: AuthorizedChannel) -> ResultType<String> {
+    if channel.customer || !channel.stream.is_secured() {
+        bail!("Technician channel required");
+    }
+    let mut slot=PENDING_TECHNICIAN.lock().map_err(|_| anyhow!("Handoff unavailable"))?;
+    if slot.as_ref().map_or(false, |p| p.deadline>std::time::Instant::now()) {
+        bail!("A technician handoff is already pending");
+    }
+    let nonce=hbb_common::sodiumoxide::randombytes::randombytes(16);
+    let id=format!("races-v2-{}",nonce.iter().map(|b|format!("{:02x}",b)).collect::<Vec<_>>().join(""));
+    *slot=Some(PendingTechnician {id:id.clone(),channel,deadline:std::time::Instant::now()+Duration::from_secs(15)});
+    Ok(id)
+}
+
+pub(crate) fn take_technician(id: &str) -> ResultType<AuthorizedChannel> {
+    let mut slot=PENDING_TECHNICIAN.lock().map_err(|_| anyhow!("Handoff unavailable"))?;
+    if slot.as_ref().map_or(false,|p|p.deadline<=std::time::Instant::now()) {*slot=None;}
+    if slot.as_ref().map_or(true,|p|p.id!=id) {bail!("No authorized technician channel");}
+    Ok(slot.take().ok_or_else(||anyhow!("Handoff unavailable"))?.channel)
+}
+
+pub(crate) fn discard_technician(id: &str) {
+    if let Ok(mut slot)=PENDING_TECHNICIAN.lock() {
+        if slot.as_ref().map_or(false,|p|p.id==id) {*slot=None;}
+    }
+}
