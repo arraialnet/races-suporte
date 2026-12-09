@@ -80,3 +80,6 @@ pub mod virtual_display_manager;
 mod kcp_stream;
 
 pub mod races_api;
+
+#[cfg(windows)]
+pub mod races_relay;
