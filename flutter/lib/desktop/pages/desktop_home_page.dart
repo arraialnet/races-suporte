@@ -58,6 +58,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (appName == 'RacesSuporte') {
+      return _buildBlock(child: buildRacesSupport(context));
+    }
     final isIncomingOnly = bind.isIncomingOnly();
     return _buildBlock(
         child: Row(
@@ -68,6 +71,130 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
       ],
     ));
+  }
+
+  // Support-only presentation. Core access restrictions are implemented separately.
+  Widget buildRacesSupport(BuildContext context) {
+    const blue = Color(0xFF1746BD);
+    final model = gFFI.serverModel;
+    Widget credential(String label, TextEditingController controller,
+        {Widget? action}) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(
+                color: Color(0xFF475569), fontSize: 15)),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    readOnly: true,
+                    style: const TextStyle(
+                      color: blue, fontSize: 30, fontWeight: FontWeight.bold),
+                    decoration: const InputDecoration(
+                      border: InputBorder.none, isDense: true),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Copiar',
+                  icon: const Icon(Icons.copy, color: blue),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: controller.text));
+                    showToast('Copiado');
+                  },
+                ),
+                if (action != null) action,
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    return Theme(
+      data: ThemeData.light().copyWith(
+        colorScheme: ColorScheme.fromSeed(seedColor: blue),
+      ),
+      child: ChangeNotifierProvider.value(
+        value: model,
+        child: Container(
+          color: const Color(0xFFF1F5F9),
+          alignment: Alignment.topCenter,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: blue, borderRadius: BorderRadius.circular(12)),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.headset_mic, color: Colors.white, size: 36),
+                        const SizedBox(width: 14),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            Text('RACES Suporte', style: TextStyle(
+                              color: Colors.white, fontSize: 24,
+                              fontWeight: FontWeight.bold)),
+                            Text('Atendimento e suporte remoto',
+                              style: TextStyle(color: Colors.white, fontSize: 14)),
+                          ],
+                        )),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    color: Colors.white,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Consumer<ServerModel>(
+                        builder: (context, model, child) {
+                          final showOneTime = model.approveMode != 'click' &&
+                              model.verificationMethod != kUsePermanentPassword;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              credential('Seu código de acesso', model.serverId),
+                              const Divider(),
+                              credential('Senha temporária', model.serverPasswd,
+                                action: showOneTime ? IconButton(
+                                  tooltip: 'Gerar nova senha',
+                                  icon: const Icon(Icons.refresh, color: blue),
+                                  onPressed: () => bind.mainUpdateTemporaryPassword(),
+                                ) : null),
+                              const Divider(),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Informe o código e a senha somente ao técnico da RACES durante seu atendimento.',
+                                style: TextStyle(color: Color(0xFF475569), fontSize: 14),
+                              ),
+                              const SizedBox(height: 16),
+                              OnlineStatusWidget(onSvcStatusChanged: () {}),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('RACES • www.races.com.br',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Color(0xFF475569), fontSize: 12)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildBlock({required Widget child}) {
