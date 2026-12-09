@@ -18,6 +18,9 @@ impl Endpoint {
     pub fn public_key(&self) -> String {
         crate::encode64(self.public.0)
     }
+    pub(crate) fn sign_peer_exchange(&self, message: &[u8]) -> [u8;64] {
+        ed25519::sign_detached(message,&self.secret).to_bytes()
+    }
     fn api_proof(&self, action: &str, context: &str, nonce: &[u8]) -> Result<String, &'static str> {
         if nonce.len() != 32 { return Err("invalid challenge"); }
         let mut message = b"RACES-API-V2-PROOF\0".to_vec();
