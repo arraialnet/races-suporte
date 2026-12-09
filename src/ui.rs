@@ -38,6 +38,29 @@ lazy_static::lazy_static! {
     pub static ref CUR_SESSION: Arc<Mutex<Option<Session<remote::SciterHandler>>>> = Default::default();
 }
 
+#[cfg(all(windows, feature = "inline"))]
+fn open_races_remote(id: &str) -> bool {
+    if option_env!("RACES_V2_ROLE") != Some("technician") {return false;}
+    let mut frame=sciter::WindowBuilder::main_window().create();
+    frame.set_title("RACES — Atendimento remoto");
+    crate::platform::windows::enable_lowlevel_keyboard(frame.get_hwnd() as _);
+    let id=id.to_owned();
+    frame.register_behavior("native-remote",move || {
+        let handler=remote::SciterSession::new("--connect".into(),id.clone(),String::new(),Vec::new());
+        #[cfg(not(feature="flutter"))]
+        {*CUR_SESSION.lock().unwrap()=Some(handler.inner());}
+        Box::new(handler)
+    });
+    frame.load_html(inline::get_remote().as_bytes(),Some("remote.html"));
+    frame.run_app();
+    #[cfg(not(feature="flutter"))]
+    {*CUR_SESSION.lock().unwrap()=None;}
+    true
+}
+
+#[cfg(all(windows, not(feature = "inline")))]
+fn open_races_remote(_id:&str)->bool {false}
+
 struct UIHostHandler;
 
 pub fn start(args: &mut [String]) {
