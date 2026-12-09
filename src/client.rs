@@ -415,6 +415,23 @@ impl Client {
         }
     }
 
+    /// V2 technician entry: the relay and the peer have already been
+    /// authenticated and the end-to-end keys confirmed. Do not enter the
+    /// legacy rendezvous, direct-IP or password-based transport negotiation.
+    #[cfg(windows)]
+    pub(crate) fn start_races_technician(
+        channel: crate::races_relay::AuthorizedChannel,
+        interface: impl Interface,
+    ) -> ResultType<(
+        (Stream, bool, Option<Vec<u8>>, Option<KcpStream>, &'static str),
+        (i32, String),
+    )> {
+        let stream = channel.into_technician_stream()?;
+        interface.update_direct(Some(false));
+        interface.update_received(false);
+        Ok(((stream, false, None, None, "TCP"), (0, String::new())))
+    }
+
     /// Start a new connection.
     async fn _start(
         peer: &str,
