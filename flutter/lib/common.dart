@@ -3862,6 +3862,9 @@ class _LogoState extends State<_Logo> {
 Widget loadLogo() => const _Logo();
 
 Widget loadIcon(double size) {
+  if (appName == 'RacesSuporte') {
+    return Image.asset('assets/races-circular.png', width: size, height: size, fit: BoxFit.contain);
+  }
   return Image.asset('assets/icon.png',
       width: size,
       height: size,
