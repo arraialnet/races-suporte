@@ -19,6 +19,8 @@ use crate::{common::get_app_name, ipc, ui_interface::*};
 mod cm;
 #[cfg(windows)]
 mod races_customer;
+#[cfg(windows)]
+mod races_technician;
 #[cfg(feature = "inline")]
 pub mod inline;
 pub mod remote;
@@ -95,6 +97,13 @@ pub fn start(args: &mut [String]) {
     // Do not expose the legacy UI's settings or connection methods to this page.
     #[cfg(windows)]
     if args.is_empty() {
+        if option_env!("RACES_V2_ROLE")==Some("technician") {
+            frame.set_title("RACES Técnico");
+            frame.event_handler(races_technician::TechnicianUi::new());
+            frame.load_html(include_bytes!("ui/races_technician.html"),Some("races_technician.html"));
+            frame.run_app();
+            return;
+        }
         frame.set_title("RACES Suporte 2.0");
         frame.event_handler(races_customer::CustomerUi::new());
         frame.load_html(include_bytes!("ui/races_customer.html"), Some("races_customer.html"));
