@@ -195,15 +195,22 @@ impl<T: InvokeUiSession> Remote<T> {
             ConnType::default()
         };
 
-        match Client::start(
-            &self.handler.get_id(),
-            key,
-            token,
-            conn_type,
-            self.handler.clone(),
-        )
-        .await
-        {
+        let peer_id=self.handler.get_id();
+        #[cfg(windows)]
+        let connection=if peer_id.starts_with("races-v2-") {
+            // No legacy fallback if the in-process channel is missing or expired.
+            match crate::races_relay::take_technician(&peer_id) {
+                Ok(channel) if conn_type==ConnType::DEFAULT_CONN =>
+                    Client::start_races_technician(channel,self.handler.clone()),
+                Ok(_) => Err(hbb_common::anyhow::anyhow!("Unsupported RACES connection type")),
+                Err(e)=>Err(e),
+            }
+        } else {
+            Client::start(&peer_id,key,token,conn_type,self.handler.clone()).await
+        };
+        #[cfg(not(windows))]
+        let connection=Client::start(&peer_id,key,token,conn_type,self.handler.clone()).await;
+        match connection {
             Ok(((mut peer, direct, pk, kcp, stream_type), (feedback, rendezvous_server))) => {
                 self.handler
                     .connection_round_state
