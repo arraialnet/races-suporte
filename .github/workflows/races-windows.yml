@@ -67,6 +67,13 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
+      - name: Prepare RACES Windows icon
+        shell: pwsh
+        run: |
+          python3 -m pip install pillow==11.3.0
+          python3 -c "from PIL import Image, ImageOps; im=Image.open('flutter/assets/races-circular.png').convert('RGBA'); im=ImageOps.pad(im,(256,256),method=Image.Resampling.LANCZOS,color=(255,255,255,0)); im.save('res/icon.ico',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)]); im.save('flutter/windows/runner/resources/app_icon.ico',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Restore bridge files
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
