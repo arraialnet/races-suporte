@@ -65,6 +65,16 @@ function poll() {
     show("active");
     setBusy(false);
     $(#message).text = "Autorização registrada. A conexão remota ainda não foi estabelecida.";
+  } else if(result == "channel_ready") {
+    $(#message).text = "Canal seguro estabelecido. Aguardando liberação do controle remoto.";
+  } else if(result == "local_closed") {
+    $(#message).text = "Conexão local encerrada. Confirmando com o servidor...";
+    setBusy(true);
+  } else if(result == "closed_unconfirmed" || result == "connection_failed") {
+    $(#technician).text = "";
+    show("entry");
+    setBusy(false);
+    $(#message).text = result == "closed_unconfirmed" ? "Conexão local encerrada; servidor não confirmou o encerramento." : "Não foi possível estabelecer a conexão. Solicite outro código.";
   } else if(result == "ended") {
     $(#technician).text = "";
     show("entry");
