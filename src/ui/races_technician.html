@@ -22,7 +22,8 @@ function setBusy(v) {
  $(#enter).state.disabled=v;
  $(#issue).state.disabled=v;
  $(#logout).state.disabled=v;
- $(#cancel).state.disabled=v;
+ $(#cancel).state.disabled=false;
+ $(#connect).state.disabled=v;
 }
 function submit(ok,msg) {
  if(ok) {setBusy(true);$(#message).text=msg;}
@@ -37,17 +38,20 @@ event click $(#enter) {
  submit(ok,"Autenticando...");
 }
 event click $(#issue) {if(!busy) submit(view.races_issue(),"Gerando código...");}
-event click $(#cancel) {if(!busy) submit(view.races_cancel(),"Cancelando atendimento...");}
+event click $(#cancel) {submit(view.races_cancel(),"Cancelando atendimento...");}
+event click $(#connect) {if(!busy) submit(view.races_connect(),"Estabelecendo conexão segura...");}
 event click $(#logout) {if(!busy) submit(view.races_logout(),"Encerrando login...");}
 function poll() {
  var e=view.races_poll();
  if(!e) return true;
  if(e=="logged_in") {show("dashboard");setBusy(false);$(#message).text="Autenticado.";}
- else if(e.indexOf("issued:")==0) {$(#code).text=e.substr(7);show("attendance");setBusy(false);$(#message).text="Informe este código ao cliente.";}
+ else if(e.indexOf("issued:")==0) {$(#connect).style#display="none";$(#code).text=e.substr(7);show("attendance");setBusy(false);$(#message).text="Informe este código ao cliente.";}
  else if(e.indexOf("remaining:")==0) {$(#remaining).text=e.substr(10)+" segundos restantes";}
  else if(e=="code_expired") {$(#code).text="";$(#remaining).text="";$(#message).text="Prazo do código encerrado. Verificando situação.";}
  else if(e=="claimed") {$(#code).text="";$(#remaining).text="";$(#message).text="Aguardando autorização do cliente.";}
- else if(e=="authorized") {$(#code).text="";$(#remaining).text="";$(#message).text="Cliente autorizou. Conexão remota ainda indisponível nesta versão de desenvolvimento.";}
+ else if(e=="authorized") {$(#code).text="";$(#remaining).text="";$(#message).text="Cliente autorizou. Clique em Iniciar atendimento.";$(#connect).style#display="block";}
+ else if(e.indexOf("open_remote:")==0) {$(#connect).style#display="none";view.races_open_remote(e.substr(12));}
+ else if(e=="cancel_unconfirmed") {show("dashboard");setBusy(false);$(#message).text="Conexão local cancelada; servidor não confirmou.";}
  else if(e=="cancelled" || e=="ended" || e=="expired" || e=="revoked") {$(#code).text="";show("dashboard");setBusy(false);$(#message).text="Atendimento encerrado.";}
  else if(e=="logout_unconfirmed") {show("login");setBusy(false);$(#message).text="Login local encerrado; servidor não confirmou.";} 
  else if(e=="logged_out") {show("login");setBusy(false);$(#message).text="Sessão encerrada.";}
@@ -66,5 +70,6 @@ self.ready=function(){self.timer(200,poll);};
 <button id="issue">Gerar código de atendimento</button>
 <button id="logout" class="secondary">Sair</button></section>
 <section id="attendance"><h2>Código de atendimento</h2><p id="code"></p><p id="remaining"></p>
+<button id="connect" style="display:none">Iniciar atendimento</button>
 <button id="cancel" class="secondary">Cancelar atendimento</button></section>
 <p id="message"></p></body></html>
