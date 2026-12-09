@@ -3,10 +3,12 @@ use crate::races_api::{Api, Endpoint};
 use hbb_common::{tokio, tcp::FramedStream, Stream, ResultType, bail, anyhow::anyhow};
 use bytes::Bytes;
 use serde_json::json;
+use serde::Deserialize;
+use hbb_common::sodiumoxide::crypto::{box_, secretbox, sign::ed25519};
 use std::time::Duration;
 
 pub async fn connect(api: &Api, endpoint: &Endpoint, session: &str,
-    token: Option<&str>, host: &str, port: u16) -> ResultType<Stream> {
+    token: Option<&str>, host: &str, port: u16, issuer_key: &[u8;32]) -> ResultType<Stream> {
     // Only a configured DNS hostname, not a URL or arbitrary peer-supplied address.
     if host.is_empty() || host.len()>253 || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b==b'.' || b==b'-') {
         bail!("Invalid relay hostname");
@@ -16,6 +18,21 @@ pub async fn connect(api: &Api, endpoint: &Endpoint, session: &str,
     let payload=grant["payload"].as_str().ok_or_else(|| anyhow!("Missing grant"))?;
     let signature=grant["signature"].as_str().ok_or_else(|| anyhow!("Missing grant signature"))?;
     let signature_raw=crate::decode64(signature).map_err(|_| anyhow!("Invalid grant signature"))?;
+    let raw=crate::decode64(payload).map_err(|_| anyhow!("Invalid grant payload"))?;
+    if raw.len()>4096 { bail!("Oversized grant"); }
+    let issuer=ed25519::PublicKey(*issuer_key);
+    let sig=ed25519::Signature::from_bytes(&signature_raw).map_err(|_| anyhow!("Invalid issuer signature"))?;
+    if !ed25519::verify_detached(&sig,&raw,&issuer) { bail!("Untrusted grant"); }
+    let identity: IdentityGrant=serde_json::from_slice(&raw)?;
+    let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
+    let expected_role=if token.is_some() {"tech"} else {"customer"};
+    if identity.version!=2 || identity.session!=session || identity.audience!="hbbr"
+        || identity.endpoint!=expected_role || identity.peer!=(if expected_role=="tech" {"customer"} else {"tech"})
+        || crate::encode64(identity.endpoint_key)!=endpoint.public_key()
+        || identity.endpoint_key==identity.peer_key || identity.issued_at>now
+        || identity.expires_at<=now || identity.expires_at.saturating_sub(identity.issued_at)>600 {
+        bail!("Grant identity or scope mismatch");
+    }
     let tcp=tokio::time::timeout(Duration::from_secs(10),tokio::net::TcpStream::connect((host,port))).await??;
     let local=tcp.local_addr()?;
     tcp.set_nodelay(true)?;
@@ -34,7 +51,89 @@ pub async fn connect(api: &Api, endpoint: &Endpoint, session: &str,
     let ready=tokio::time::timeout(Duration::from_secs(45),conn.next()).await?
         .ok_or_else(|| anyhow!("Relay disconnected"))??;
     if ready.as_ref()!=b"RACES-READY-V2" { bail!("Relay authorization refused"); }
+    peer_exchange(&mut conn,endpoint,&identity).await?;
     conn.set_max_packet_length(usize::MAX);
     // Only the server switches to raw forwarding; client retains RustDesk framing.
     Ok(conn)
+}
+
+
+#[derive(Deserialize)]
+struct IdentityGrant {
+    version: u8,
+    session: String,
+    endpoint: String,
+    peer: String,
+    endpoint_key: [u8;32],
+    peer_key: [u8;32],
+    audience: String,
+    issued_at: u64,
+    expires_at: u64,
+}
+
+fn exchange_message(session: &str, role: u8, own: &[u8;32], other: &[u8;32]) -> Vec<u8> {
+    let mut msg=b"RACES-E2E-V2\0".to_vec();
+    msg.extend_from_slice(session.as_bytes());
+    msg.push(role);
+    msg.extend_from_slice(own);
+    msg.extend_from_slice(other);
+    msg
+}
+
+async fn read_frame(conn: &mut Stream, length: usize) -> ResultType<Vec<u8>> {
+    let bytes=tokio::time::timeout(Duration::from_secs(10),conn.next()).await?
+        .ok_or_else(|| anyhow!("Peer disconnected"))??;
+    if bytes.len()!=length { bail!("Invalid peer exchange frame"); }
+    Ok(bytes.to_vec())
+}
+
+async fn send_frame(conn: &mut Stream, data: Vec<u8>) -> ResultType<()> {
+    tokio::time::timeout(Duration::from_secs(10),conn.send_bytes(Bytes::from(data))).await??;
+    Ok(())
+}
+
+async fn peer_exchange(conn: &mut Stream, endpoint: &Endpoint, grant: &IdentityGrant) -> ResultType<()> {
+    let initiator=grant.endpoint=="tech";
+    let role=if initiator {1} else {2};
+    let (own_pk, own_sk)=box_::gen_keypair();
+    send_frame(conn,own_pk.0.to_vec()).await?;
+    let other_bytes=read_frame(conn,32).await?;
+    let other_pk=box_::PublicKey::from_slice(&other_bytes).ok_or_else(|| anyhow!("Invalid ephemeral key"))?;
+    let msg=exchange_message(&grant.session,role,&own_pk.0,&other_pk.0);
+    send_frame(conn,endpoint.sign_peer_exchange(&msg).to_vec()).await?;
+    let peer_sig=read_frame(conn,64).await?;
+    let peer_sig=ed25519::Signature::from_bytes(&peer_sig).map_err(|_| anyhow!("Invalid peer signature"))?;
+    let peer_msg=exchange_message(&grant.session,if initiator {2} else {1},&other_pk.0,&own_pk.0);
+    if !ed25519::verify_detached(&peer_sig,&peer_msg,&ed25519::PublicKey(grant.peer_key)) {
+        bail!("Peer identity verification failed");
+    }
+    // Fresh ephemeral keys on both sides. A unique shared secret per connection.
+    let shared=box_::precompute(&other_pk,&own_sk);
+    let key=secretbox::Key(shared.0);
+    let (a,b)=if initiator {(&own_pk.0,&other_pk.0)} else {(&other_pk.0,&own_pk.0)};
+    conn.set_negotiated_key(key,initiator,&hbb_common::tcp::KxTranscript{
+        initiator_pk:a,responder_pk:b,advertised:1,picked:1,
+    })?;
+    // Confirm both directions with encrypted frames (send_raw uses stream encryption).
+    tokio::time::timeout(Duration::from_secs(10),conn.send_raw(b"RACES-E2E-READY-V2".to_vec())).await??;
+    if read_frame(conn,b"RACES-E2E-READY-V2".len()).await?.as_slice()!=b"RACES-E2E-READY-V2" {
+        bail!("Peer key confirmation failed");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn peer_signature_binds_both_keys_role_and_session() {
+        let endpoint=Endpoint::new().unwrap();
+        let pk=ed25519::PublicKey::from_slice(&crate::decode64(endpoint.public_key()).unwrap()).unwrap();
+        let msg=exchange_message("session-a",1,&[1;32],&[2;32]);
+        let sig=ed25519::Signature::from_bytes(&endpoint.sign_peer_exchange(&msg)).unwrap();
+        assert!(ed25519::verify_detached(&sig,&msg,&pk));
+        for altered in [exchange_message("session-b",1,&[1;32],&[2;32]),exchange_message("session-a",2,&[1;32],&[2;32]),exchange_message("session-a",1,&[2;32],&[1;32])] {
+            assert!(!ed25519::verify_detached(&sig,&altered,&pk));
+        }
+    }
 }
