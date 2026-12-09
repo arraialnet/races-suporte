@@ -17,6 +17,8 @@ use crate::ui_session_interface::Session;
 use crate::{common::get_app_name, ipc, ui_interface::*};
 
 mod cm;
+#[cfg(windows)]
+mod races_customer;
 #[cfg(feature = "inline")]
 pub mod inline;
 pub mod remote;
@@ -89,6 +91,16 @@ pub fn start(args: &mut [String]) {
     crate::platform::delegate::make_menubar(frame.get_host(), args.is_empty());
     #[cfg(windows)]
     crate::platform::try_set_window_foreground(frame.get_hwnd() as _);
+    // The V2 customer window is embedded independently of the legacy inline assets.
+    // Do not expose the legacy UI's settings or connection methods to this page.
+    #[cfg(windows)]
+    if args.is_empty() {
+        frame.set_title("RACES Suporte 2.0");
+        frame.event_handler(races_customer::CustomerUi::new());
+        frame.load_html(include_bytes!("ui/races_customer.html"), Some("races_customer.html"));
+        frame.run_app();
+        return;
+    }
     let page;
     if args.len() > 1 && args[0] == "--play" {
         args[0] = "--connect".to_owned();
