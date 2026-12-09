@@ -41,6 +41,11 @@ jobs:
         shell: bash
         run: |
           "$VCPKG_ROOT/vcpkg" install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"
+      - name: Generate embedded Sciter resources
+        shell: bash
+        run: |
+          python3 res/inline-sciter.py
+          test -s src/ui/inline.rs
       - name: Check Sciter V2 source
         run: cargo check --features inline,vram,hwcodec --bins --lib
       - name: Targeted V2 Rust tests
