@@ -75,12 +75,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   // Support-only presentation. Core access restrictions are implemented separately.
   Widget buildRacesSupport(BuildContext context) {
-    const blue = Color(0xFF1746BD);
+    const blue = Color(0xFF3051A3);
     final model = gFFI.serverModel;
     Widget credential(String label, TextEditingController controller,
         {Widget? action}) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -123,30 +123,24 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           color: const Color(0xFFF1F5F9),
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(14),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
                     decoration: BoxDecoration(
-                      color: blue, borderRadius: BorderRadius.circular(12)),
-                    child: Row(
+                      color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                    child: Column(
                       children: [
-                        const Icon(Icons.headset_mic, color: Colors.white, size: 36),
-                        const SizedBox(width: 14),
-                        Expanded(child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text('RACES Suporte', style: TextStyle(
-                              color: Colors.white, fontSize: 24,
-                              fontWeight: FontWeight.bold)),
-                            Text('Atendimento e suporte remoto',
-                              style: TextStyle(color: Colors.white, fontSize: 14)),
-                          ],
-                        )),
+                        Image.asset('assets/races-horizontal.png',
+                          width: 240, height: 77, fit: BoxFit.contain),
+                        const SizedBox(height: 6),
+                        const Text('SUPORTE REMOTO', style: TextStyle(
+                          color: blue, fontSize: 17, fontWeight: FontWeight.bold,
+                          letterSpacing: 1.2)),
                       ],
                     ),
                   ),
@@ -185,9 +179,38 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text('RACES • www.races.com.br',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF475569), fontSize: 12)),
+                  TextButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Sobre o RACES Suporte'),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Image.asset('assets/races-compact.png', width: 88),
+                            const SizedBox(height: 12),
+                            const Text('RACES Suporte • V1 Beta'),
+                            const SizedBox(height: 6),
+                            const Text('www.races.com.br'),
+                            const SizedBox(height: 12),
+                            const Text('Baseado no RustDesk, licenciado sob AGPL-3.0.',
+                              textAlign: TextAlign.center),
+                            TextButton(
+                              onPressed: () => launchUrl(Uri.parse(
+                                'https://github.com/arraialnet/races-suporte')),
+                              child: const Text('Código-fonte e licença'),
+                            ),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(dialogContext),
+                            child: const Text('Fechar')),
+                        ],
+                      ),
+                    ),
+                    child: const Text('RACES • www.races.com.br • Sobre',
+                      style: TextStyle(fontSize: 12)),
+                  ),
                 ],
               ),
             ),
