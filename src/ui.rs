@@ -38,6 +38,47 @@ lazy_static::lazy_static! {
     pub static ref CUR_SESSION: Arc<Mutex<Option<Session<remote::SciterHandler>>>> = Default::default();
 }
 
+#[cfg(windows)]
+static LEGACY_PENDING: Mutex<Option<(String,std::time::Instant)>>=Mutex::new(None);
+#[cfg(windows)]
+static LEGACY_ACTIVE: Mutex<Option<String>>=Mutex::new(None);
+
+#[cfg(windows)]
+fn prepare_legacy_peer(mode:&str,id:&str)->Option<String> {
+    if option_env!("RACES_V2_ROLE")!=Some("technician") {return None;}
+    let id:String=id.chars().filter(|c| *c!=' ').collect();
+    if id.len()<6 || id.len()>16 || !id.bytes().all(|b|b.is_ascii_digit()) {return None;}
+    let peer=match mode {
+        "public"=>format!("{}@public",id),
+        "private"=>{
+            let host=option_env!("RACES_LEGACY_HOST")?;
+            let key=option_env!("RACES_LEGACY_KEY")?;
+            if host.is_empty() || key.is_empty() || !host.bytes().all(|b|b.is_ascii_alphanumeric() || b".-:".contains(&b)) || crate::decode64(key).ok()?.len()!=32 {return None;}
+            format!("{}@{}?key={}",id,host,key)
+        },
+        _=>return None,
+    };
+    if LEGACY_ACTIVE.lock().ok()?.is_some(){return None;}
+    *LEGACY_PENDING.lock().ok()?=Some((peer.clone(),std::time::Instant::now()+std::time::Duration::from_secs(15)));
+    Some(peer)
+}
+
+#[cfg(windows)]
+pub(crate) fn legacy_connection_allowed(peer:&str)->bool {
+    option_env!("RACES_V2_ROLE")==Some("technician") &&
+        LEGACY_ACTIVE.lock().ok().and_then(|slot|slot.as_ref().map(|id|id==peer)).unwrap_or(false)
+}
+#[cfg(windows)]
+fn open_legacy_remote(peer:&str)->bool {
+    let permit=LEGACY_PENDING.lock().ok().and_then(|mut slot|slot.take());
+    if !permit.map_or(false,|(id,deadline)|id==peer && deadline>std::time::Instant::now()){return false;}
+    let Some(id)=peer.split('?').next() else{return false;};
+    if let Ok(mut slot)=LEGACY_ACTIVE.lock(){*slot=Some(id.to_owned());}else{return false;}
+    let result=open_races_remote(peer);
+    if let Ok(mut slot)=LEGACY_ACTIVE.lock(){*slot=None;}
+    result
+}
+
 #[cfg(all(windows, feature = "inline"))]
 fn open_races_remote(id: &str) -> bool {
     if option_env!("RACES_V2_ROLE") != Some("technician") {return false;}
@@ -127,7 +168,7 @@ pub fn start(args: &mut [String]) {
             frame.run_app();
             return;
         }
-        frame.set_title("RACES Suporte 2.0");
+        frame.set_title("RACES Suporte 1.0");
         frame.event_handler(races_customer::CustomerUi::new());
         frame.load_html(include_bytes!("ui/races_customer.html"), Some("races_customer.html"));
         frame.run_app();
