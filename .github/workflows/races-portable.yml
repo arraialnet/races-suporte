@@ -23,18 +23,28 @@ jobs:
       VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
       VCPKG_BINARY_SOURCES: clear
       RACES_V2_ROLE: ${{ matrix.role }}
-      RACES_V2_API_URL: ${{ vars.RACES_V2_API_URL }}
-      RACES_V2_RELAY_HOST: ${{ vars.RACES_V2_RELAY_HOST }}
-      RACES_V2_RELAY_PORT: ${{ vars.RACES_V2_RELAY_PORT }}
-      RACES_V2_ISSUER_PUBLIC_KEY: ${{ vars.RACES_V2_ISSUER_PUBLIC_KEY }}
+      RACES_V2_API_URL: 'https://windows.sw2.com.br:24443/index.php'
+      RACES_V2_RELAY_HOST: 'windows.sw2.com.br'
+      RACES_V2_RELAY_PORT: '22118'
+      RACES_V2_ISSUER_PUBLIC_KEY: 'Vf7N1A7J+Ah6wDnqrjECUoGdMTJrR6JBnjCrt73qs5k='
       RACES_LEGACY_HOST: ${{ vars.RACES_LEGACY_HOST }}
       RACES_LEGACY_KEY: ${{ vars.RACES_LEGACY_KEY }}
-      SCITER_X64_SHA256: ${{ vars.SCITER_X64_SHA256 }}
+      SCITER_X64_SHA256: '4d97528e157c55ef1fabe9e37a9697116ab66660d7da6163f90a3a7abf80dd56'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
           submodules: recursive
+      - name: Verify Sciter x64 before packaging
+        shell: bash
+        run: |
+          if [[ ! "$SCITER_X64_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error::Invalid Sciter checksum."
+            exit 1
+          fi
+          mkdir -p Release
+          curl --fail --location --retry 3 -o Release/sciter.dll https://github.com/c-smile/sciter-sdk/raw/f33df075d9eb2f8d252cb88f1b2c8096e56197ed/bin.win/x64/sciter.dll
+          echo "$SCITER_X64_SHA256  Release/sciter.dll" | sha256sum -c -
       - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
         with:
           version: '15.0.6'
@@ -62,30 +72,21 @@ jobs:
           cargo build --locked --release --features inline,vram,hwcodec --bin rustdesk
           mkdir -p Release
           cp target/release/rustdesk.exe "Release/${{ matrix.executable }}"
-      - name: Verify Sciter x64 before packaging
-        shell: bash
-        run: |
-          if [[ ! "$SCITER_X64_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]; then
-            echo "::warning::Sciter checksum not configured; only unpackaged engine can be archived."
-            exit 0
-          fi
-          curl --fail --location --retry 3 -o Release/sciter.dll https://github.com/c-smile/sciter-sdk/raw/f33df075d9eb2f8d252cb88f1b2c8096e56197ed/bin.win/x64/sciter.dll
-          echo "$SCITER_X64_SHA256  Release/sciter.dll" | sha256sum -c -
       - name: Package unsigned executable for controlled testing
         shell: bash
         run: |
-          if [ ! -f Release/sciter.dll ]; then exit 0; fi
+          test -s Release/sciter.dll
           python3 -m pip install -r libs/portable/requirements.txt
           mkdir -p TestOutput
           cd libs/portable
           python3 generate.py -f ../../Release -o . -e "../../Release/${{ matrix.executable }}"
           cd ../..
           cp target/release/rustdesk-portable-packer.exe "TestOutput/${{ matrix.executable }}"
+          test -s "TestOutput/${{ matrix.executable }}"
+          (cd TestOutput && sha256sum "${{ matrix.executable }}" > SHA256SUMS.txt)
       - name: Archive test package
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: races-1-0-${{ matrix.role }}-UNSIGNED-TEST
-          path: |
-            Release/
-            TestOutput/
+          path: TestOutput/
           if-no-files-found: error
