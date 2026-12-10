@@ -2540,7 +2540,7 @@ pub fn load_custom_client() {
         ("temporary-password-length", "6"),
         ("allow-numeric-one-time-password", "Y"),
         ("disable-change-permanent-password", "Y"),
-        ("approve-mode", "password"),
+        ("approve-mode", "click"),
     ] {
         settings.insert(key.to_owned(), value.to_owned());
     }
