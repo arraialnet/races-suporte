@@ -18,7 +18,9 @@ const APP_METADATA: &[u8] = &[];
 const APP_METADATA_CONFIG: &str = "meta.toml";
 const META_LINE_PREFIX_TIMESTAMP: &str = "timestamp = ";
 const META_LINE_PREFIX_FILE: &str = "file = ";
-const APP_PREFIX: &str = "rustdesk";
+fn app_prefix() -> &'static str {
+    if option_env!("RACES_V2_ROLE")==Some("technician") {"RacesTecnico"} else {"RacesSuporte"}
+}
 #[cfg(windows)]
 const VERIFIED_UPDATE_FILE_PREFIX: &str = "rustdesk-verified-";
 const APPNAME_RUNTIME_ENV_KEY: &str = "RUSTDESK_APPNAME";
@@ -34,7 +36,7 @@ fn app_dir_name(exe: &str) -> String {
         .and_then(|stem| stem.to_str())
         .map(|stem| stem.trim().to_lowercase())
         .filter(|stem| !stem.is_empty())
-        .unwrap_or_else(|| APP_PREFIX.to_owned())
+        .unwrap_or_else(|| app_prefix().to_owned())
 }
 
 fn is_timestamp_matches(dir: &Path, ts: &mut u64) -> bool {
