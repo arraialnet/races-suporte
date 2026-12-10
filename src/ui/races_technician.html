@@ -21,6 +21,8 @@ function setBusy(v) {
  busy=v;
  $(#enter).state.disabled=v;
  $(#issue).state.disabled=v;
+ $(#public).state.disabled=v;
+ $(#private).state.disabled=v;
  $(#logout).state.disabled=v;
  $(#cancel).state.disabled=false;
  $(#connect).state.disabled=v;
@@ -37,6 +39,14 @@ event click $(#enter) {
  $(#password).value="";$(#otp).value="";
  submit(ok,"Autenticando...");
 }
+function legacy(mode) {
+ if(busy) return;
+ var id=$(#remote_id).value;
+ if(!id) {$(#message).text="Informe o ID remoto.";return;}
+ submit(view.races_legacy(mode,id),"Preparando conexão RustDesk...");
+}
+event click $(#public) {legacy("public");}
+event click $(#private) {legacy("private");}
 event click $(#issue) {if(!busy) submit(view.races_issue(),"Gerando código...");}
 event click $(#cancel) {submit(view.races_cancel(),"Cancelando atendimento...");}
 event click $(#connect) {if(!busy) submit(view.races_connect(),"Estabelecendo conexão segura...");}
@@ -45,6 +55,7 @@ function poll() {
  var e=view.races_poll();
  if(!e) return true;
  if(e=="logged_in") {show("dashboard");setBusy(false);$(#message).text="Autenticado.";}
+ else if(e.indexOf("open_legacy:")==0) {var ok=view.races_open_legacy(e.substr(12));setBusy(false);$(#message).text=ok?"Janela de atendimento encerrada.":"Não foi possível abrir a conexão.";}
  else if(e.indexOf("issued:")==0) {$(#connect).style#display="none";$(#code).text=e.substr(7);show("attendance");setBusy(false);$(#message).text="Informe este código ao cliente.";}
  else if(e.indexOf("remaining:")==0) {$(#remaining).text=e.substr(10)+" segundos restantes";}
  else if(e=="code_expired") {$(#code).text="";$(#remaining).text="";$(#message).text="Prazo do código encerrado. Verificando situação.";}
@@ -67,7 +78,10 @@ self.ready=function(){self.timer(200,poll);};
 <label>Código MFA</label><input id="otp" type="text" maxlength="6"/>
 <button id="enter">Entrar</button></section>
 <section id="dashboard"><h2>Novo atendimento</h2>
-<button id="issue">Gerar código de atendimento</button>
+<button id="issue">RACES Suporte — Gerar código</button>
+<h2>RustDesk original</h2><label>ID do computador remoto</label><input id="remote_id" type="text" maxlength="24"/>
+<button id="public">Conectar — servidor público</button>
+<button id="private">Conectar — servidor próprio</button>
 <button id="logout" class="secondary">Sair</button></section>
 <section id="attendance"><h2>Código de atendimento</h2><p id="code"></p><p id="remaining"></p>
 <button id="connect" style="display:none">Iniciar atendimento</button>
