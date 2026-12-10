@@ -105,6 +105,17 @@ pub fn core_main() -> Option<CoreMainAction> {
         }
         i += 1;
     }
+    // Only internal engine helpers and informational commands are allowed.
+    // Outgoing sessions are opened exclusively through the authenticated UI.
+    #[cfg(windows)]
+    if !args.is_empty() && [
+        "--connect", "--play", "--file-transfer", "--view-camera",
+        "--port-forward", "--terminal", "--terminal-admin", "--rdp",
+        "--server", "--service", "--tray", "--import-config",
+        "--install-service", "--silent-install", "--install",
+    ].contains(&args[0].as_str()) {
+        return None;
+    }
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     if args.is_empty() {
         #[cfg(target_os = "linux")]
