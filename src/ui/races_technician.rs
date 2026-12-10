@@ -4,7 +4,7 @@ use hbb_common::tokio;
 use std::{sync::mpsc::{self, Receiver}, time::Duration};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 
-enum Command { Login(String,String,String), Issue, Cancel, Logout, Connect, RemoteClosed }
+enum Command { Login(String,String,String), Issue, Cancel, Logout, Connect, RemoteClosed, Legacy(String,String) }
 pub struct TechnicianUi {
     commands: UnboundedSender<Command>,
     events: Receiver<String>,
@@ -52,6 +52,16 @@ impl TechnicianUi {
                                             Err(_)=>"error:Não foi possível gerar o código.".into()
                                         },
                                         _=>"error:Encerre o atendimento anterior ou autentique-se.".into()
+                                    }
+                                },
+                                Command::Legacy(mode,id)=>{
+                                    if technician.is_none() || attendance.is_some() || staged.is_some() {
+                                        "error:Autentique-se e encerre o atendimento anterior.".into()
+                                    } else {
+                                        match super::prepare_legacy_peer(&mode,&id) {
+                                            Some(peer)=>format!("open_legacy:{}",peer),
+                                            None=>"error:ID ou servidor inválido.".into()
+                                        }
                                     }
                                 },
                                 Command::Connect=>{
@@ -149,6 +159,8 @@ impl TechnicianUi {
             && otp.len()==6 && otp.bytes().all(|b|b.is_ascii_digit())
             && self.commands.send(Command::Login(email,password,otp)).is_ok()
     }
+    fn races_legacy(&self,mode:String,id:String)->bool {self.commands.send(Command::Legacy(mode,id)).is_ok()}
+    fn races_open_legacy(&self,peer:String)->bool {super::open_legacy_remote(&peer)}
     fn races_connect(&self)->bool {self.commands.send(Command::Connect).is_ok()}
     fn races_open_remote(&self,id:String)->bool {
         if !id.starts_with("races-v2-") || id.len()!=41 {return false;}
@@ -165,6 +177,8 @@ impl TechnicianUi {
 impl sciter::EventHandler for TechnicianUi {
     sciter::dispatch_script_call! {
         fn races_login(String,String,String);
+        fn races_legacy(String,String);
+        fn races_open_legacy(String);
         fn races_connect();
         fn races_open_remote(String);
         fn races_issue();
