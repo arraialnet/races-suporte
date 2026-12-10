@@ -450,6 +450,10 @@ impl Client {
         (i32, String),
         bool,
     )> {
+        #[cfg(all(windows,not(feature="flutter")))]
+        if !crate::ui::legacy_connection_allowed(peer) {
+            bail!("RACES technician login and connection profile required");
+        }
         if config::is_incoming_only()
             && (crate::get_app_name() == "RacesSuporte"
                 || !is_switch_sides_back(conn_type, &interface).await)
