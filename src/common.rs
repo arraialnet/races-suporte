@@ -2519,11 +2519,12 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 pub fn load_custom_client() {
     // RACES build: trusted compile-time defaults, independent of the filename.
     // Keep the upstream signature verification for externally supplied configs intact.
-    *config::APP_NAME.write().unwrap() = "RacesSuporte".to_owned();
+    let technician=option_env!("RACES_V2_ROLE")==Some("technician");
+    *config::APP_NAME.write().unwrap() = if technician {"RacesTecnico"} else {"RacesSuporte"}.to_owned();
     {
         let mut hard = config::HARD_SETTINGS.write().unwrap();
         for (key, value) in [
-            ("conn-type", "incoming"),
+            ("conn-type", if technician {"outgoing"} else {"incoming"}),
             ("disable-settings", "Y"),
             ("disable-installation", "Y"),
             ("disable-ab", "Y"),
