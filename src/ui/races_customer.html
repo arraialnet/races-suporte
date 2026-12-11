@@ -1,17 +1,33 @@
-<html>
-<head>
-<title>RACES Suporte 2.0</title>
+<html><head><meta charset="utf-8"/><title>RACES Suporte 1.0</title>
 <style>
-body { font: 15px system; background: #ffffff; color: #19304e; margin: 28px; }
-header { color: #214fc6; font-size: 25px; font-weight: bold; }
-small { color: #52657c; }
-h2 { font-size: 20px; margin-top: 30px; }
-input { width: *; height: 52px; font-size: 28px; text-align: center; border: 1px solid #aabbd0; border-radius: 6px; }
-button { width: *; height: 42px; margin-top: 12px; background: #214fc6; color: white; border: none; border-radius: 6px; font-size: 15px; }
-button.secondary { background: #e8eef8; color: #19304e; }
-#message { margin-top: 18px; color: #52657c; }
+header, main, section, footer { display: block; }
+html { background: #f1f5f9; }
+body { font: 15px "Segoe UI", system; color: #475569; margin: 14px; overflow: auto; }
+.brand { background: white; border-radius: 12px; padding: 20px 18px 18px; text-align: center; }
+.brand img { display: block; width: 240px; height: 77px; margin: 0 auto 10px; }
+.brand-title { color: #3051a3; font-size: 17px; font-weight: bold; letter-spacing: 1.2px; }
+.card { background: white; border: 1px solid #e0e5ec; border-radius: 12px; margin-top: 14px; padding: 22px; }
+h2 { color: #3051a3; font-size: 20px; font-weight: 600; margin: 0 0 12px; }
+p { line-height: 1.5em; margin: 8px 0 16px; }
+label { display: block; margin: 14px 0 7px; }
+input { display: block; width: 100%; width: *; height: 42px; padding: 0 12px; box-sizing: border-box; font: 16px "Segoe UI", system; color: #243c69; background: white; border: 1px solid #b9c5d5; border-radius: 7px; }
+input:focus { border-color: #3051a3; outline: 2px solid #dce5f6; }
+button { display: block; width: 100%; width: *; height: 42px; margin-top: 12px; padding: 0 12px; font: 15px "Segoe UI", system; font-weight: 600; color: white; background: #3051a3; border: 1px solid #3051a3; border-radius: 7px; cursor: pointer; }
+button:hover { background: #24428b; }
+button:focus { outline: 2px solid #b8c9ee; outline-offset: 2px; }
+button:disabled { opacity: 0.55; cursor: default; }
+button.secondary { color: #3051a3; background: #f2f5fb; border-color: #d7e0ef; }
+button.secondary:hover { background: #e6edf8; }
+#message { font-size: 13px; color: #52657c; margin: 18px 0 0; line-height: 1.5em; }
+#message:empty { display: none; }
+.hint { font-size: 13px; color: #64748b; }
+.divider { border-top: 1px solid #dce2eb; margin-top: 22px; padding-top: 20px; }
+footer { text-align: center; color: #3051a3; font-size: 12px; padding: 18px 0 8px; }
+footer button { display: inline-block; width: auto; height: auto; margin: 0; padding: 0; background: transparent; border: none; color: #3051a3; font-size: 12px; font-weight: normal; }
+footer button:hover { background: transparent; text-decoration: underline; }
+#about-panel { display: none; font-size: 12px; color: #64748b; line-height: 1.5em; margin-top: 12px; }
 #consent, #active { display: none; }
-</style>
+#code { height: 58px; font-size: 30px; font-weight: bold; text-align: center; letter-spacing: 5px; color: #3051a3; }</style>
 <script type="text/tiscript">
 var busy = false;
 function show(id) {
@@ -87,17 +103,33 @@ function poll() {
   }
   return true;
 }
-self.ready = function() { self.timer(200, poll); };
+self.ready = function() {
+    var scale = self.toPixels(10000dip) / 10000.;
+    var (sx, sy, sw, sh) = view.screenBox(#workarea, #rectw);
+    var w = Math.min((460 * scale).toInteger(), sw);
+    var h = Math.min((570 * scale).toInteger(), sh);
+    view.move((sx + (sw - w) / 2).toInteger(), (sy + (sh - h) / 2).toInteger(), w, h);
+    self.timer(200, poll);
+};
+event click $(#about-toggle) {
+    var panel = $(#about-panel);
+    panel.style#display = panel.style#display == "block" ? "none" : "block";
+}
+
 </script>
-</head>
-<body id="body">
-<header>RACES Suporte</header>
-<small>Atendimento remoto seguro</small>
+</head><body id="body">
+<header class="brand">
+<img src="data:image/png;base64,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" alt="RACES"/>
+<div class="brand-title">SUPORTE REMOTO</div>
+</header>
+<main class="card">
 <section id="entry">
 <h2>Receber atendimento</h2>
-<p>Informe o código fornecido pelo técnico.</p>
+<p>Informe o código fornecido pelo técnico da RACES.</p>
+<label for="code">Código de atendimento</label>
 <input id="code" type="text" maxlength="6" />
 <button id="claim">Continuar</button>
+<p class="hint">Você confirma quem é o técnico antes de autorizar o acesso.</p>
 </section>
 <section id="consent">
 <h2>Autorizar atendimento</h2>
@@ -111,5 +143,8 @@ self.ready = function() { self.timer(200, poll); };
 <button id="end" class="secondary">Encerrar atendimento</button>
 </section>
 <p id="message"></p>
-</body>
-</html>
+</main>
+<footer>RACES • www.races.com.br • <button id="about-toggle">Sobre</button>
+<div id="about-panel">RACES Suporte • Versão 1.0<br/>Baseado no RustDesk. Licença AGPL-3.0.<br/>Código-fonte: github.com/arraialnet/races-suporte</div>
+</footer>
+</body></html>

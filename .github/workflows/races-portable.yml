@@ -4,6 +4,9 @@ on:
     branches: [races-v2]
     paths:
       - '.github/workflows/races-portable.yml'
+      - 'src/ui/races_customer.html'
+      - 'src/ui/races_technician.html'
+      - 'flutter/assets/races-circular.png'
   workflow_dispatch:
 permissions:
   contents: read
@@ -61,6 +64,11 @@ jobs:
         shell: bash
         run: |
           "$VCPKG_ROOT/vcpkg" install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"
+      - name: Restore RACES executable icon
+        shell: bash
+        run: |
+          python3 -m pip install Pillow==11.1.0
+          python3 -c "from PIL import Image, ImageOps; im=Image.open('flutter/assets/races-circular.png').convert('RGBA'); im=ImageOps.pad(im,(256,256),method=Image.Resampling.LANCZOS,color=(255,255,255,0)); im.save('res/icon.ico',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
       - name: Generate embedded Sciter resources
         shell: bash
         run: |
