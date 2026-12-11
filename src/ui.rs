@@ -104,6 +104,42 @@ fn open_races_remote(_id:&str)->bool {false}
 
 struct UIHostHandler;
 
+#[cfg(windows)]
+fn size_races_home(hwnd: winapi::shared::windef::HWND, technician: bool) {
+    use winapi::um::winuser::{
+        GetDpiForWindow, GetMonitorInfoW, MonitorFromWindow, SetWindowPos, MONITORINFO,
+        MONITOR_DEFAULTTONEAREST, SWP_NOACTIVATE, SWP_NOZORDER,
+    };
+
+    unsafe {
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(monitor, &mut info) == 0 {
+            log::warn!("Cannot read RACES work area: {}", std::io::Error::last_os_error());
+            return;
+        }
+        let area = info.rcWork;
+        let available_width = area.right - area.left;
+        let available_height = area.bottom - area.top;
+        let dpi = GetDpiForWindow(hwnd).max(96) as i32;
+        let scale = |size: i32| (size * dpi + 48) / 96;
+        let width = scale(460).min(available_width);
+        let height = scale(if technician { 700 } else { 570 }).min(available_height);
+        if SetWindowPos(
+            hwnd,
+            std::ptr::null_mut(),
+            area.left + (available_width - width) / 2,
+            area.top + (available_height - height) / 2,
+            width,
+            height,
+            SWP_NOACTIVATE | SWP_NOZORDER,
+        ) == 0 {
+            log::warn!("Cannot size RACES window: {}", std::io::Error::last_os_error());
+        }
+    }
+}
+
 pub fn start(args: &mut [String]) {
     #[cfg(target_os = "macos")]
     crate::platform::delegate::show_dock();
@@ -161,7 +197,9 @@ pub fn start(args: &mut [String]) {
     // Do not expose the legacy UI's settings or connection methods to this page.
     #[cfg(windows)]
     if args.is_empty() {
-        if option_env!("RACES_V2_ROLE")==Some("technician") {
+        let technician = option_env!("RACES_V2_ROLE") == Some("technician");
+        size_races_home(frame.get_hwnd() as _, technician);
+        if technician {
             frame.set_title("RACES Técnico");
             frame.event_handler(races_technician::TechnicianUi::new());
             frame.load_html(include_bytes!("ui/races_technician.html"),Some("races_technician.html"));

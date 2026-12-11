@@ -104,14 +104,9 @@ function poll() {
   }
   return true;
 }
-self.ready = function() {
-    var scale = self.toPixels(10000dip) / 10000.;
-    var (sx, sy, sw, sh) = view.screenBox(#workarea, #rectw);
-    var w = Math.min((460 * scale).toInteger(), sw);
-    var h = Math.min((570 * scale).toInteger(), sh);
-    view.move((sx + (sw - w) / 2).toInteger(), (sy + (sh - h) / 2).toInteger(), w, h);
-    self.timer(200, poll);
-};
+function self.ready() {
+    self.timer(200ms, poll);
+}
 event click $(#about-toggle) {
     var panel = $(#about-panel);
     panel.style#display = panel.style#display == "block" ? "none" : "block";
