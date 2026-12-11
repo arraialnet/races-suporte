@@ -26,6 +26,7 @@ footer { text-align: center; color: #3051a3; font-size: 12px; padding: 18px 0 8p
 footer button { display: inline-block; width: auto; height: auto; margin: 0; padding: 0; background: transparent; border: none; color: #3051a3; font-size: 12px; font-weight: normal; }
 footer button:hover { background: transparent; text-decoration: underline; }
 #about-panel { display: none; font-size: 12px; color: #64748b; line-height: 1.5em; margin-top: 12px; }
+#entry { min-height: 240px; }
 #consent, #active { display: none; }
 #code { height: 58px; font-size: 30px; font-weight: bold; text-align: center; letter-spacing: 5px; color: #3051a3; }</style>
 <script type="text/tiscript">
@@ -124,9 +125,7 @@ event click $(#about-toggle) {
 </header>
 <main class="card">
 <section id="entry">
-<h2>Receber atendimento</h2>
-<p>Informe o código fornecido pelo técnico da RACES.</p>
-<label for="code">Código de atendimento</label>
+<label for="code">Código fornecido pelo técnico</label>
 <input id="code" type="text" maxlength="6" />
 <button id="claim">Continuar</button>
 <p class="hint">Você confirma quem é o técnico antes de autorizar o acesso.</p>
