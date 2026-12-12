@@ -59,8 +59,8 @@ impl TechnicianUi {
                                         "error:Autentique-se e encerre o atendimento anterior.".into()
                                     } else {
                                         match super::prepare_legacy_peer(&mode,&id) {
-                                            Some(peer)=>format!("open_legacy:{}",peer),
-                                            None=>"error:ID ou servidor inválido.".into()
+                                            Ok(peer)=>format!("open_legacy:{}",peer),
+                                            Err(message)=>format!("error:{}",message),
                                         }
                                     }
                                 },

@@ -2515,6 +2515,12 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
     ThrottledInterval::new(i)
 }
 
+#[cfg(windows)]
+pub(crate) const RACES_RUSTDESK_PROFILE: (&str, &str) = (
+    "windows.sw2.com.br",
+    "IvJGLiuOXsvOmllK7cqsob2wbYt0TKkXgMiiB67cSKA=",
+);
+
 #[cfg(target_os = "windows")]
 pub fn load_custom_client() {
     // RACES build: trusted compile-time defaults, independent of the filename.
@@ -2544,9 +2550,10 @@ pub fn load_custom_client() {
     ] {
         settings.insert(key.to_owned(), value.to_owned());
     }
-    settings.insert("custom-rendezvous-server".to_owned(), "windows.sw2.com.br".to_owned());
-    settings.insert("relay-server".to_owned(), "windows.sw2.com.br".to_owned());
-    settings.insert("key".to_owned(), "IvJGLiuOXsvOmllK7cqsob2wbYt0TKkXgMiiB67cSKA=".to_owned());
+    let (host, key) = RACES_RUSTDESK_PROFILE;
+    settings.insert("custom-rendezvous-server".to_owned(), host.to_owned());
+    settings.insert("relay-server".to_owned(), host.to_owned());
+    settings.insert("key".to_owned(), key.to_owned());
 }
 
 #[cfg(not(target_os = "windows"))]

@@ -44,23 +44,49 @@ static LEGACY_PENDING: Mutex<Option<(String,std::time::Instant)>>=Mutex::new(Non
 static LEGACY_ACTIVE: Mutex<Option<String>>=Mutex::new(None);
 
 #[cfg(windows)]
-fn prepare_legacy_peer(mode:&str,id:&str)->Option<String> {
-    if option_env!("RACES_V2_ROLE")!=Some("technician") {return None;}
+fn races_private_profile<'a>(host: &'a str, key: &'a str) -> Result<(&'a str, &'a str), &'static str> {
+    if host.is_empty() && key.is_empty() {
+        return Ok(crate::common::RACES_RUSTDESK_PROFILE);
+    }
+    if host.is_empty() || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b".-:".contains(&b))
+        || !matches!(crate::decode64(key), Ok(bytes) if bytes.len() == 32)
+    {
+        return Err("Configuração do servidor próprio incompleta ou inválida.");
+    }
+    Ok((host, key))
+}
+
+#[cfg(all(windows, test))]
+#[test]
+fn races_private_server_uses_a_complete_profile() {
+    let (host, key) = races_private_profile("", "").unwrap();
+    assert_eq!(host, "windows.sw2.com.br");
+    assert_eq!(crate::decode64(key).unwrap().len(), 32);
+    assert!(races_private_profile(host, "").is_err());
+    assert!(races_private_profile("", key).is_err());
+    assert!(races_private_profile(host, "invalid").is_err());
+    assert_eq!(races_private_profile("rd.example.org", key), Ok(("rd.example.org", key)));
+}
+
+#[cfg(windows)]
+fn prepare_legacy_peer(mode:&str,id:&str)->Result<String, &'static str> {
+    if option_env!("RACES_V2_ROLE")!=Some("technician") {return Err("Acesso exclusivo do técnico.");}
     let id:String=id.chars().filter(|c| *c!=' ').collect();
-    if id.len()<6 || id.len()>16 || !id.bytes().all(|b|b.is_ascii_digit()) {return None;}
+    if id.len()<6 || id.len()>16 || !id.bytes().all(|b|b.is_ascii_digit()) {return Err("Informe o ID RustDesk de 6 a 16 dígitos.");}
     let peer=match mode {
         "public"=>format!("{}@public",id),
         "private"=>{
-            let host=option_env!("RACES_LEGACY_HOST")?;
-            let key=option_env!("RACES_LEGACY_KEY")?;
-            if host.is_empty() || key.is_empty() || !host.bytes().all(|b|b.is_ascii_alphanumeric() || b".-:".contains(&b)) || crate::decode64(key).ok()?.len()!=32 {return None;}
+            let (host, key) = races_private_profile(
+                option_env!("RACES_LEGACY_HOST").unwrap_or("").trim(),
+                option_env!("RACES_LEGACY_KEY").unwrap_or("").trim(),
+            )?;
             format!("{}@{}?key={}",id,host,key)
         },
-        _=>return None,
+        _=>return Err("Modo de conexão inválido."),
     };
-    if LEGACY_ACTIVE.lock().ok()?.is_some(){return None;}
-    *LEGACY_PENDING.lock().ok()?=Some((peer.clone(),std::time::Instant::now()+std::time::Duration::from_secs(15)));
-    Some(peer)
+    if LEGACY_ACTIVE.lock().map_err(|_| "Conexão indisponível.")?.is_some(){return Err("Encerre a conexão anterior.");}
+    *LEGACY_PENDING.lock().map_err(|_| "Conexão indisponível.")?=Some((peer.clone(),std::time::Instant::now()+std::time::Duration::from_secs(15)));
+    Ok(peer)
 }
 
 #[cfg(windows)]
