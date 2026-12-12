@@ -12,11 +12,36 @@ use std::time::Duration;
 pub struct AuthorizedChannel {
     stream: Stream,
     customer: bool,
+    target: LoginTarget,
 }
+
+// Both peers need the same routing ID, without exposing the API session ID in the UI.
+#[derive(Clone)]
+pub(crate) struct LoginTarget(String);
+
+impl LoginTarget {
+    fn derive(session: &str, initiator: bool, own: &[u8; 32], peer: &[u8; 32]) -> Self {
+        use sha2::{Digest, Sha256};
+        let (tech, customer) = if initiator { (own, peer) } else { (peer, own) };
+        let hash = Sha256::new()
+            .chain_update(b"RACES-LOGIN-V2\0")
+            .chain_update(session.as_bytes())
+            .chain_update(tech)
+            .chain_update(customer)
+            .finalize();
+        let suffix = hash[..16].iter().map(|b| format!("{b:02x}")).collect::<String>();
+        Self(format!("races-v2-{suffix}"))
+    }
+
+    pub(crate) fn matches(&self, username: &str) -> bool {
+        self.0 == username
+    }
+}
+
 impl AuthorizedChannel {
-    pub(crate) fn into_customer_stream(self) -> ResultType<Stream> {
+    pub(crate) fn into_customer_stream(self) -> ResultType<(Stream, LoginTarget)> {
         if !self.customer || !self.stream.is_secured() { bail!("Customer channel required"); }
-        Ok(self.stream)
+        Ok((self.stream, self.target))
     }
     pub(crate) fn into_technician_stream(self) -> ResultType<Stream> {
         if self.customer || !self.stream.is_secured() { bail!("Technician channel required"); }
@@ -68,11 +93,11 @@ pub async fn connect(api: &Api, endpoint: &Endpoint, session: &str,
     let ready=tokio::time::timeout(Duration::from_secs(45),conn.next()).await?
         .ok_or_else(|| anyhow!("Relay disconnected"))??;
     if ready.as_ref()!=b"RACES-READY-V2" { bail!("Relay authorization refused"); }
-    peer_exchange(&mut conn,endpoint,&identity).await?;
+    let target = peer_exchange(&mut conn,endpoint,&identity).await?;
     conn.set_max_packet_length(usize::MAX);
     // Only the server switches to raw forwarding; client retains RustDesk framing.
     if !conn.is_secured() { bail!("End-to-end encryption required"); }
-    Ok(AuthorizedChannel { stream: conn, customer: expected_role == "customer" })
+    Ok(AuthorizedChannel { stream: conn, customer: expected_role == "customer", target })
 }
 
 
@@ -110,7 +135,7 @@ async fn send_frame(conn: &mut Stream, data: Vec<u8>) -> ResultType<()> {
     Ok(())
 }
 
-async fn peer_exchange(conn: &mut Stream, endpoint: &Endpoint, grant: &IdentityGrant) -> ResultType<()> {
+async fn peer_exchange(conn: &mut Stream, endpoint: &Endpoint, grant: &IdentityGrant) -> ResultType<LoginTarget> {
     let initiator=grant.endpoint=="tech";
     let role=if initiator {1} else {2};
     let (own_pk, own_sk)=box_::gen_keypair();
@@ -137,12 +162,24 @@ async fn peer_exchange(conn: &mut Stream, endpoint: &Endpoint, grant: &IdentityG
     if read_frame(conn,b"RACES-E2E-READY-V2".len()).await?.as_slice()!=b"RACES-E2E-READY-V2" {
         bail!("Peer key confirmation failed");
     }
-    Ok(())
+    Ok(LoginTarget::derive(&grant.session, initiator, &own_pk.0, &other_pk.0))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn login_target_is_shared_only_by_the_matching_channel() {
+        let tech = LoginTarget::derive("one", true, &[1; 32], &[2; 32]);
+        let customer = LoginTarget::derive("one", false, &[2; 32], &[1; 32]);
+        assert!(customer.matches(&tech.0));
+        assert!(tech.0.starts_with("races-v2-") && tech.0.len() == 41);
+        assert!(!customer.matches(&LoginTarget::derive("two", true, &[1; 32], &[2; 32]).0));
+        assert!(!customer.matches(&LoginTarget::derive("one", true, &[1; 32], &[3; 32]).0));
+        assert!(!customer.matches(&LoginTarget::derive("one", true, &[2; 32], &[1; 32]).0));
+        assert!(!customer.matches("127.0.0.1"));
+    }
+
     #[test]
     fn peer_signature_binds_both_keys_role_and_session() {
         let endpoint=Endpoint::new().unwrap();
@@ -175,8 +212,7 @@ pub(crate) fn stage_technician(channel: AuthorizedChannel) -> ResultType<String>
     if slot.as_ref().map_or(false, |p| p.deadline>std::time::Instant::now()) {
         bail!("A technician handoff is already pending");
     }
-    let nonce=hbb_common::sodiumoxide::randombytes::randombytes(16);
-    let id=format!("races-v2-{}",nonce.iter().map(|b|format!("{:02x}",b)).collect::<Vec<_>>().join(""));
+    let id = channel.target.0.clone();
     *slot=Some(PendingTechnician {id:id.clone(),channel,deadline:std::time::Instant::now()+Duration::from_secs(15)});
     Ok(id)
 }

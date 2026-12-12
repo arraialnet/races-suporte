@@ -88,6 +88,8 @@ type ConnMap = HashMap<i32, ConnInner>;
 
 #[derive(Clone, Default)]
 pub struct ConnectionMeta {
+    #[cfg(windows)]
+    pub(crate) races_target: Option<crate::races_relay::LoginTarget>,
     pub control_permissions: Option<ControlPermissions>,
     pub controlled_context: Option<ControlledContext>,
     pub is_kcp: bool,
@@ -268,7 +270,7 @@ pub async fn accept_races_customer_channel(
     server: ServerPtr,
     channel: crate::races_relay::AuthorizedChannel,
 ) -> ResultType<()> {
-    let mut stream = channel.into_customer_stream()?;
+    let (mut stream, target) = channel.into_customer_stream()?;
     // A relay connection has no trustworthy remote IP supplied by the peer.
     // Use a fixed synthetic address for the existing admission accounting.
     let addr = SocketAddr::from(([127, 0, 0, 1], 0));
@@ -284,7 +286,10 @@ pub async fn accept_races_customer_channel(
         stream,
         id,
         Arc::downgrade(&server),
-        ConnectionMeta::default(),
+        ConnectionMeta {
+            races_target: Some(target),
+            ..Default::default()
+        },
         unauthorized,
     ).await;
     Ok(())

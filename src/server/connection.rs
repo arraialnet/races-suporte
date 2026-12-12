@@ -385,6 +385,8 @@ pub struct Connection<'a> {
     authorized: bool,
     // The place among the unauthorized connections; given back at authorization.
     unauthorized_id: Option<UnauthorizedID>,
+    #[cfg(windows)]
+    races_target: Option<crate::races_relay::LoginTarget>,
     require_2fa: Option<totp_rs::TOTP>,
     awaiting_2fa: bool,
     trusted_device: Option<crate::trusted_devices::host::Attempt>,
@@ -573,6 +575,8 @@ impl Connection<'_> {
         unauthorized: UnauthorizedID,
     ) -> (bool, Option<UnauthorizedID>) {
         let super::ConnectionMeta {
+            #[cfg(windows)]
+            races_target,
             control_permissions,
             controlled_context,
             is_kcp,
@@ -632,6 +636,8 @@ impl Connection<'_> {
             tx_to_cm,
             authorized: false,
             unauthorized_id: Some(unauthorized),
+            #[cfg(windows)]
+            races_target,
             keyboard: Self::permission(keys::OPTION_ENABLE_KEYBOARD, &control_permissions),
             clipboard: Self::permission(keys::OPTION_ENABLE_CLIPBOARD, &control_permissions),
             audio: Self::permission(keys::OPTION_ENABLE_AUDIO, &control_permissions),
@@ -3015,6 +3021,14 @@ impl Connection<'_> {
         }
     }
 
+    fn matches_login_target(&self, username: &str) -> bool {
+        #[cfg(windows)]
+        if let Some(target) = &self.races_target {
+            return target.matches(username);
+        }
+        crate::common::is_direct_ip_access(username) || username == Config::get_id()
+    }
+
     async fn on_message(&mut self, msg: Message) -> bool {
         if let Some(message::Union::Misc(misc)) = &msg.union {
             // Move the CloseReason forward, as this message needs to be received when unauthorized, especially for kcp.
@@ -3121,8 +3135,7 @@ impl Connection<'_> {
                 },
             );
 
-            if !crate::common::is_direct_ip_access(&lr.username) && lr.username != Config::get_id()
-            {
+            if !self.matches_login_target(&lr.username) {
                 self.send_login_error_before_close(crate::client::LOGIN_MSG_OFFLINE)
                     .await;
                 return false;
