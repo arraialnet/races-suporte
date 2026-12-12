@@ -125,7 +125,7 @@ fn size_races_home(hwnd: winapi::shared::windef::HWND, technician: bool) {
         let dpi = GetDpiForWindow(hwnd).max(96) as i32;
         let scale = |size: i32| (size * dpi + 48) / 96;
         let width = scale(460).min(available_width);
-        let height = scale(if technician { 700 } else { 570 }).min(available_height);
+        let height = scale(if technician { 820 } else { 570 }).min(available_height);
         if SetWindowPos(
             hwnd,
             std::ptr::null_mut(),

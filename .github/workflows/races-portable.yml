@@ -4,6 +4,7 @@ on:
     branches: [races-v2]
     paths:
       - '.github/workflows/races-portable.yml'
+      - 'src/ui.rs'
       - 'src/ui/races_customer.html'
       - 'src/ui/races_technician.html'
       - 'flutter/assets/races-circular.png'
