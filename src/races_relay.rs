@@ -220,7 +220,10 @@ pub(crate) fn stage_technician(channel: AuthorizedChannel) -> ResultType<String>
 pub(crate) fn take_technician(id: &str) -> ResultType<AuthorizedChannel> {
     let mut slot=PENDING_TECHNICIAN.lock().map_err(|_| anyhow!("Handoff unavailable"))?;
     if slot.as_ref().map_or(false,|p|p.deadline<=std::time::Instant::now()) {*slot=None;}
-    if slot.as_ref().map_or(true,|p|p.id!=id) {bail!("No authorized technician channel");}
+    if slot.as_ref().map_or(true,|p|p.id!=id) {
+        bail!("Canal indisponível ou expirado. Feche esta janela e gere um novo código.");
+    }
+    hbb_common::log::info!("RACES technician channel accepted, build {}", option_env!("GITHUB_SHA").unwrap_or("local"));
     Ok(slot.take().ok_or_else(||anyhow!("Handoff unavailable"))?.channel)
 }
 

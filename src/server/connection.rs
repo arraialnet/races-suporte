@@ -3136,6 +3136,10 @@ impl Connection<'_> {
             );
 
             if !self.matches_login_target(&lr.username) {
+                #[cfg(windows)]
+                if self.races_target.is_some() {
+                    log::warn!("RACES login target mismatch. Check both application builds.");
+                }
                 self.send_login_error_before_close(crate::client::LOGIN_MSG_OFFLINE)
                     .await;
                 return false;

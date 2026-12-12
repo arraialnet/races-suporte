@@ -271,6 +271,7 @@ pub async fn accept_races_customer_channel(
     channel: crate::races_relay::AuthorizedChannel,
 ) -> ResultType<()> {
     let (mut stream, target) = channel.into_customer_stream()?;
+    log::info!("RACES customer channel accepted, build {}", option_env!("GITHUB_SHA").unwrap_or("local"));
     // A relay connection has no trustworthy remote IP supplied by the peer.
     // Use a fixed synthetic address for the existing admission accounting.
     let addr = SocketAddr::from(([127, 0, 0, 1], 0));

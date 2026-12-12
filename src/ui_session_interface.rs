@@ -110,6 +110,19 @@ pub struct ConnectionRoundState {
     state: ConnectionState,
 }
 
+// A RACES handoff supplies exactly one authenticated stream per window.
+fn can_retry_session(id: &str) -> bool {
+    !cfg!(windows) || !id.starts_with("races-v2-")
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn races_retry_is_disabled_only_for_single_use_channels() {
+    assert!(!can_retry_session("races-v2-0123456789abcdef0123456789abcdef"));
+    assert!(can_retry_session("123456789"));
+    assert!(can_retry_session("123456789@public"));
+}
+
 impl ConnectionRoundState {
     pub fn new_round(&mut self) -> u32 {
         self.round += 1;
@@ -1310,10 +1323,14 @@ impl<T: InvokeUiSession> Session<T> {
     }
 
     pub fn reconnect(&self, force_relay: bool) {
+        let reusable = can_retry_session(self.lc.read().unwrap().get_id());
         // 1. If current session is connecting, do not reconnect.
         // 2. If the connection is established, send `Data::Close`.
         // 3. If the connection is disconnected, do nothing.
         let mut connection_round_state_lock = self.connection_round_state.lock().unwrap();
+        if !reusable && connection_round_state_lock.round != 0 {
+            return;
+        }
         if self.thread.lock().unwrap().is_some() {
             match connection_round_state_lock.state {
                 ConnectionState::Connecting => return,
@@ -1798,10 +1815,16 @@ impl<T: InvokeUiSession> Interface for Session<T> {
     }
 
     fn msgbox(&self, msgtype: &str, title: &str, text: &str, link: &str) {
-        let direct = self.lc.read().unwrap().direct;
-        let received = self.lc.read().unwrap().received;
-        let retry_for_relay = direct == Some(true) && !received;
-        let retry = check_if_retry(msgtype, title, text, retry_for_relay);
+        let (reusable, retry_for_relay) = {
+            let lc = self.lc.read().unwrap();
+            (can_retry_session(lc.get_id()), lc.direct == Some(true) && !lc.received)
+        };
+        let retry = reusable && check_if_retry(msgtype, title, text, retry_for_relay);
+        let text = if !reusable && text == "Reset by the peer" {
+            "A conexão foi encerrada pelo outro lado. Feche esta janela e gere um novo código."
+        } else {
+            text
+        };
         self.ui_handler.msgbox(msgtype, title, text, link, retry);
     }
 
