@@ -2919,7 +2919,28 @@ impl Deref for LoginConfigHandler {
     }
 }
 
+#[cfg(all(windows, test))]
+#[test]
+fn races_cursor_default_does_not_change_legacy_or_view_only() {
+    let mut login = LoginConfigHandler::default();
+    login.config.show_remote_cursor.v = false;
+    login.id = "123456789".into();
+    login.apply_races_cursor_default();
+    assert!(!login.get_toggle_option("show-remote-cursor"));
+    login.id = "races-v2-0123456789abcdef0123456789abcdef".into();
+    login.config.view_only.v = true;
+    login.apply_races_cursor_default();
+    assert!(login.get_toggle_option("show-remote-cursor"));
+    assert!(login.get_toggle_option("view-only"));
+}
+
 impl LoginConfigHandler {
+    #[cfg(windows)]
+    fn apply_races_cursor_default(&mut self) {
+        if self.id.starts_with("races-v2-") {
+            self.config.show_remote_cursor.v = true;
+        }
+    }
     pub(crate) fn set_hash(&mut self, hash: Hash) {
         self.hash = hash;
     }
@@ -2987,6 +3008,8 @@ impl LoginConfigHandler {
         let config = self.load_config();
         self.remember = !config.password.is_empty();
         self.config = config;
+        #[cfg(windows)]
+        self.apply_races_cursor_default();
 
         let conn_token = conn_token
             .map(|x| serde_json::from_str::<ConnToken>(&x).ok())
@@ -3703,6 +3726,11 @@ impl LoginConfigHandler {
         };
         let mut config = self.load_config();
         config.info = serde;
+        // Keep the session's cursor setting when saving the first peer info.
+        #[cfg(windows)]
+        if self.id.starts_with("races-v2-") {
+            config.show_remote_cursor.v = self.config.show_remote_cursor.v;
+        }
         let password = self.password.clone();
         let password0 = config.password.clone();
         let remember = self.remember;
